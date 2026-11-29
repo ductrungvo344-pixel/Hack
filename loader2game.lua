@@ -16,8 +16,8 @@ screenGui.Parent = playerGui
 
 -- Khung chính của Loader
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 260, 0, 400)
-frame.Position = UDim2.new(0.5, -130, 0.25, 0)
+frame.Size = UDim2.new(0, 260, 0, 442)
+frame.Position = UDim2.new(0.5, -130, 0.22, 0)
 frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 frame.BorderSizePixel = 0
 frame.Active = true
@@ -46,7 +46,7 @@ titleCorner.Parent = title
 -- Logo nổi độc lập khi thu nhỏ (agg2)
 local floatingLogo = Instance.new("TextButton")
 floatingLogo.Size = UDim2.new(0, 35, 0, 35)
-floatingLogo.Position = UDim2.new(0.5, -130, 0.25, 0)
+floatingLogo.Position = UDim2.new(0.5, -130, 0.22, 0)
 floatingLogo.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
 floatingLogo.Text = "agg2"
 floatingLogo.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -79,7 +79,7 @@ logoBtn.Parent = frame
 
 local logoCorner = Instance.new("UICorner")
 logoCorner.CornerRadius = UDim.new(1, 0)
-logoBtn.Parent = frame
+logoCorner.Parent = logoBtn
 
 local logoStroke = Instance.new("UIStroke")
 logoStroke.Color = Color3.fromRGB(255, 255, 255)
@@ -180,12 +180,12 @@ divider2.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
 divider2.BorderSizePixel = 0
 divider2.Parent = contentContainer
 
--- 3. ALL GAME SCRIPT (Trỏ thẳng tới loader.lua)
+-- 3. ALL GAME & RUNAWAY (loader.lua & RunAway.lua)
 local allTitle = Instance.new("TextLabel")
 allTitle.Size = UDim2.new(0.9, 0, 0, 18)
 allTitle.Position = UDim2.new(0.05, 0, 0, 238)
 allTitle.BackgroundTransparency = 1
-allTitle.Text = "🌐 All Game Script:"
+allTitle.Text = "🌐 All Game & RunAway:"
 allTitle.TextColor3 = Color3.fromRGB(0, 180, 255)
 allTitle.TextSize = 11
 allTitle.Font = Enum.Font.GothamBold
@@ -206,10 +206,24 @@ local allBtnCorner = Instance.new("UICorner")
 allBtnCorner.CornerRadius = UDim.new(0, 6)
 allBtnCorner.Parent = loadAllBtn
 
+local loadRunAwayBtn = Instance.new("TextButton")
+loadRunAwayBtn.Size = UDim2.new(0.9, 0, 0, 26)
+loadRunAwayBtn.Position = UDim2.new(0.05, 0, 0, 290)
+loadRunAwayBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 110)
+loadRunAwayBtn.Text = "▶ Tải Script RunAway"
+loadRunAwayBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+loadRunAwayBtn.TextSize = 10
+loadRunAwayBtn.Font = Enum.Font.GothamBold
+loadRunAwayBtn.Parent = contentContainer
+
+local runAwayBtnCorner = Instance.new("UICorner")
+runAwayBtnCorner.CornerRadius = UDim.new(0, 6)
+runAwayBtnCorner.Parent = loadRunAwayBtn
+
 -- Nút chuyển US/VN
 local toggleRegionLoaderBtn = Instance.new("TextButton")
 toggleRegionLoaderBtn.Size = UDim2.new(0.9, 0, 0, 26)
-toggleRegionLoaderBtn.Position = UDim2.new(0.05, 0, 0, 328)
+toggleRegionLoaderBtn.Position = UDim2.new(0.05, 0, 0, 370)
 toggleRegionLoaderBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
 toggleRegionLoaderBtn.Text = "🇻🇳 Khu vực: VN (Tiếng Việt)"
 toggleRegionLoaderBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -223,7 +237,7 @@ btnCornerRegionLoader.Parent = toggleRegionLoaderBtn
 
 local statusLabel = Instance.new("TextLabel")
 statusLabel.Size = UDim2.new(0.9, 0, 0, 22)
-statusLabel.Position = UDim2.new(0.05, 0, 0, 362)
+statusLabel.Position = UDim2.new(0.05, 0, 0, 404)
 statusLabel.BackgroundTransparency = 1
 statusLabel.Text = "Trạng thái: Sẵn sàng..."
 statusLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
@@ -250,17 +264,21 @@ toggleRegionLoaderBtn.MouseButton1Click:Connect(function()
     isUSModeLoader = not isUSModeLoader
     if isUSModeLoader then
         toggleRegionLoaderBtn.Text = "🇺🇸 Region: US (English)"
+        allTitle.Text = "🌐 All Game & RunAway:"
         loadHugBtn.Text = "▶ Load Hug Tower Script"
         loadSlapBtn.Text = "▶ Load Slap Script"
         loadAllBtn.Text = "▶ Load All Game Script (Loader.lua)"
+        loadRunAwayBtn.Text = "▶ Load RunAway Script"
         hugNote.Text = "📌 Note: Auto Kill All will NOT auto-release because of a bug. Please press manually."
         slapNote.Text = "📌 Note: Behind Detector must be ENABLED, otherwise Auto Guess will not work."
         statusLabel.Text = "Status: Ready..."
     else
         toggleRegionLoaderBtn.Text = "🇻🇳 Khu vực: VN (Tiếng Việt)"
+        allTitle.Text = "🌐 All Game & RunAway:"
         loadHugBtn.Text = "▶ Tải Script Hug Tower"
         loadSlapBtn.Text = "▶ Tải Script Slap"
         loadAllBtn.Text = "▶ Tải All Game Script (Loader.lua)"
+        loadRunAwayBtn.Text = "▶ Tải Script RunAway"
         hugNote.Text = "📌 Lưu ý: Auto Kill All khi bật sẽ không tự động thả vì đang lỗi. Xin phép ấn thủ công nút thả nhé!"
         slapNote.Text = "📌 Lưu ý: Tính năng Dò Phía Sau phải bật, nếu không tính năng Auto Đoán sẽ không hoạt động."
         statusLabel.Text = "Trạng thái: Sẵn sàng..."
@@ -290,4 +308,13 @@ loadAllBtn.MouseButton1Click:Connect(function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/ductrungvo344-pixel/Hack/refs/heads/main/loader.lua"))()
     end)
     statusLabel.Text = success and (isUSModeLoader and "Status: Loader Script loaded!" or "Trạng thái: Đã tải Loader Script!") or (isUSModeLoader and "Status: Load failed!" or "Trạng thái: Tải thất bại!")
+end)
+
+-- NÚT GỌI TỚI RUNAWAY.LUA
+loadRunAwayBtn.MouseButton1Click:Connect(function()
+    statusLabel.Text = isUSModeLoader and "Status: Loading RunAway..." or "Trạng thái: Đang tải RunAway..."
+    local success = pcall(function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ductrungvo344-pixel/Hack/refs/heads/main/RunAway.lua"))()
+    end)
+    statusLabel.Text = success and (isUSModeLoader and "Status: RunAway loaded!" or "Trạng thái: Đã tải RunAway!") or (isUSModeLoader and "Status: Load failed!" or "Trạng thái: Tải thất bại!")
 end)
