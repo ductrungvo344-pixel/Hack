@@ -1,5 +1,5 @@
 -- Author: Trung (Vo Nguyen Duc Trung)
--- Delta Mobile: 1 Point TP + Merged Auto TP & Fast Respawn (50x50 stud) + P Mode Camera Lock
+-- Delta Mobile: 1 Point TP + Merged Auto TP & Continuous Fast Respawn (50x50 stud) + Free Orbit/Zoom P Mode
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -28,13 +28,25 @@ local RADIUS_SIZE = 50
 local HALF_RADIUS = RADIUS_SIZE * 0.5
 local NUDGE_STEP = 5
 local AUTO_TP_DELAY = 0.05
+local RESPAWN_DELAY = 1.5
+
+local MIN_DIST = 6
+local MAX_DIST = 140
+local DEFAULT_DIST = 44
 
 -- Trang thai
 local savedCFrame = nil
 local autoRespawnTpEnabled = false
 local pModeEnabled = false
 local respawning = false
-local pCamConn = nil
+
+-- Camera orbit/zoom cho P Mode
+local camYaw = 0
+local camPitch = -0.45
+local camDist = DEFAULT_DIST
+local lastTouchPos = nil
+local lastPinchDist = nil
+local isDraggingCam = false
 
 local visualFolder = nil
 local radiusBox = nil
@@ -110,7 +122,7 @@ end
 
 local setPointBtn = makeButton("Tao 1 Diem TP", 52, Color3.fromRGB(37, 99, 235))
 local comboBtn = makeButton("Auto TP + Respawn: OFF", 92, Color3.fromRGB(51, 65, 85))
-local pModeBtn = makeButton("P Mode (Cam Tam): OFF", 132, Color3.fromRGB(71, 85, 105))
+local pModeBtn = makeButton("P Mode (Xoay/Zoom): OFF", 132, Color3.fromRGB(71, 85, 105))
 
 local coordLabel = Instance.new("TextLabel")
 coordLabel.Size = UDim2.new(1, -16, 0, 20)
@@ -122,10 +134,10 @@ coordLabel.Font = Enum.Font.Code
 coordLabel.TextSize = 11
 coordLabel.Parent = mainFrame
 
--- Bang P Mode (nut to de bam tren mobile)
+-- Bang P Mode
 local pPanel = Instance.new("Frame")
-pPanel.Size = UDim2.new(0, 210, 0, 138)
-pPanel.Position = UDim2.new(0, 244, 0.5, -69)
+pPanel.Size = UDim2.new(0, 210, 0, 176)
+pPanel.Position = UDim2.new(0, 244, 0.5, -88)
 pPanel.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
 pPanel.BorderSizePixel = 0
 pPanel.Visible = false
@@ -140,7 +152,7 @@ pStroke.Thickness = 1.5
 
 local function makeNudge(text, x, y, delta)
 	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(0, 62, 0, 38)
+	b.Size = UDim2.new(0, 62, 0, 36)
 	b.Position = UDim2.new(0, x, 0, y)
 	b.BackgroundColor3 = Color3.fromRGB(30, 58, 95)
 	b.BorderSizePixel = 0
@@ -156,19 +168,34 @@ local function makeNudge(text, x, y, delta)
 		savedCFrame = CFrame.new(savedCFrame.Position + delta) * savedCFrame.Rotation
 		updateVisuals()
 		updateCoord()
+		applyOrbitCamera()
 	end)
 end
 
 makeNudge("Truoc", 74, 8, Vector3.new(0, 0, -NUDGE_STEP))
-makeNudge("Sau", 74, 92, Vector3.new(0, 0, NUDGE_STEP))
-makeNudge("Trai", 8, 50, Vector3.new(-NUDGE_STEP, 0, 0))
-makeNudge("Phai", 140, 50, Vector3.new(NUDGE_STEP, 0, 0))
-makeNudge("Len", 8, 92, Vector3.new(0, NUDGE_STEP, 0))
-makeNudge("Xuong", 140, 92, Vector3.new(0, -NUDGE_STEP, 0))
+makeNudge("Sau", 74, 88, Vector3.new(0, 0, NUDGE_STEP))
+makeNudge("Trai", 8, 48, Vector3.new(-NUDGE_STEP, 0, 0))
+makeNudge("Phai", 140, 48, Vector3.new(NUDGE_STEP, 0, 0))
+makeNudge("Len", 8, 88, Vector3.new(0, NUDGE_STEP, 0))
+makeNudge("Xuong", 140, 88, Vector3.new(0, -NUDGE_STEP, 0))
+
+local zoomInBtn = makeNudge("Zoom +", 8, 132, Vector3.zero)
+zoomInBtn.Size = UDim2.new(0, 94, 0, 34)
+zoomInBtn.MouseButton1Click:Connect(function()
+	camDist = math.clamp(camDist - 8, MIN_DIST, MAX_DIST)
+	applyOrbitCamera()
+end)
+
+local zoomOutBtn = makeNudge("Zoom -", 108, 132, Vector3.zero)
+zoomOutBtn.Size = UDim2.new(0, 94, 0, 34)
+zoomOutBtn.MouseButton1Click:Connect(function()
+	camDist = math.clamp(camDist + 8, MIN_DIST, MAX_DIST)
+	applyOrbitCamera()
+end)
 
 local pCenterLbl = Instance.new("TextLabel")
-pCenterLbl.Size = UDim2.new(0, 56, 0, 38)
-pCenterLbl.Position = UDim2.new(0, 77, 0, 50)
+pCenterLbl.Size = UDim2.new(0, 56, 0, 36)
+pCenterLbl.Position = UDim2.new(0, 77, 0, 48)
 pCenterLbl.BackgroundTransparency = 1
 pCenterLbl.Text = "50x50"
 pCenterLbl.TextColor3 = Color3.fromRGB(134, 239, 172)
@@ -226,13 +253,16 @@ function updateCoord()
 	coordLabel.Text = string.format("X: %.0f | Y: %.0f | Z: %.0f", p.X, p.Y, p.Z)
 end
 
-local function focusCameraCenter()
-	if not savedCFrame then return end
+function applyOrbitCamera()
+	if not pModeEnabled or not savedCFrame then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	cam.CameraType = Enum.CameraType.Scriptable
+
 	local center = savedCFrame.Position
-	cam.CFrame = CFrame.lookAt(center + Vector3.new(0, 26, 36), center)
+	local rot = CFrame.fromEulerAnglesYXZ(camPitch, camYaw, 0)
+	local camPos = center + (rot.LookVector * -camDist)
+	cam.CFrame = CFrame.lookAt(camPos, center)
 end
 
 local function setPMode(on)
@@ -242,23 +272,16 @@ local function setPMode(on)
 	end
 	pModeEnabled = on
 	pPanel.Visible = on
-
-	if pCamConn then
-		pCamConn:Disconnect()
-		pCamConn = nil
-	end
+	lastTouchPos = nil
+	lastPinchDist = nil
 
 	if on then
-		pModeBtn.Text = "P Mode (Cam Tam): ON"
+		pModeBtn.Text = "P Mode (Xoay/Zoom): ON"
 		pModeBtn.BackgroundColor3 = Color3.fromRGB(2, 132, 199)
-		focusCameraCenter()
-		pCamConn = RunService.RenderStepped:Connect(function()
-			if pModeEnabled and savedCFrame then
-				focusCameraCenter()
-			end
-		end)
+		camDist = DEFAULT_DIST
+		applyOrbitCamera()
 	else
-		pModeBtn.Text = "P Mode (Cam Tam): OFF"
+		pModeBtn.Text = "P Mode (Xoay/Zoom): OFF"
 		pModeBtn.BackgroundColor3 = Color3.fromRGB(71, 85, 105)
 		local cam = workspace.CurrentCamera
 		if cam then
@@ -268,6 +291,69 @@ local function setPMode(on)
 		end
 	end
 end
+
+-- Xoay & zoom cam bang cam ung tren mobile
+UserInputService.TouchStarted:Connect(function(input, gpe)
+	if gpe or not pModeEnabled then return end
+	lastTouchPos = input.Position
+end)
+
+UserInputService.TouchMoved:Connect(function(input, gpe)
+	if gpe or not pModeEnabled or not savedCFrame then return end
+	local touches = UserInputService:GetTouches()
+	if #touches >= 2 then
+		local d = (touches[1].Position - touches[2].Position).Magnitude
+		if lastPinchDist then
+			local delta = lastPinchDist - d
+			camDist = math.clamp(camDist + delta * 0.12, MIN_DIST, MAX_DIST)
+		end
+		lastPinchDist = d
+		applyOrbitCamera()
+		return
+	end
+	lastPinchDist = nil
+
+	if lastTouchPos then
+		local delta = input.Position - lastTouchPos
+		camYaw = camYaw - delta.X * 0.008
+		camPitch = math.clamp(camPitch - delta.Y * 0.008, -1.45, 1.45)
+		applyOrbitCamera()
+	end
+	lastTouchPos = input.Position
+end)
+
+UserInputService.TouchEnded:Connect(function()
+	lastTouchPos = nil
+	lastPinchDist = nil
+end)
+
+-- Ho tro chuot/con lan neu test tren PC
+UserInputService.InputChanged:Connect(function(input, gpe)
+	if gpe or not pModeEnabled or not savedCFrame then return end
+	if input.UserInputType == Enum.UserInputType.MouseMovement and isDraggingCam then
+		camYaw = camYaw - input.Delta.X * 0.007
+		camPitch = math.clamp(camPitch - input.Delta.Y * 0.007, -1.45, 1.45)
+		applyOrbitCamera()
+	elseif input.UserInputType == Enum.UserInputType.MouseWheel then
+		camDist = math.clamp(camDist - input.Position.Z * 6, MIN_DIST, MAX_DIST)
+		applyOrbitCamera()
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		isDraggingCam = true
+	elseif input.KeyCode == Enum.KeyCode.P then
+		setPMode(not pModeEnabled)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		isDraggingCam = false
+	end
+end)
 
 local function getRadiusTargetCFrame()
 	local ox = math.random(-HALF_RADIUS, HALF_RADIUS)
@@ -349,13 +435,6 @@ pModeBtn.MouseButton1Click:Connect(function()
 	setPMode(not pModeEnabled)
 end)
 
-UserInputService.InputBegan:Connect(function(input, gpe)
-	if gpe then return end
-	if input.KeyCode == Enum.KeyCode.P then
-		setPMode(not pModeEnabled)
-	end
-end)
-
 player.CharacterAdded:Connect(function(char)
 	if not autoRespawnTpEnabled or not savedCFrame then return end
 	local root = char:WaitForChild("HumanoidRootPart", 5)
@@ -369,6 +448,7 @@ player.CharacterAdded:Connect(function(char)
 	end
 end)
 
+-- Vong lap Auto TP
 task.spawn(function()
 	while true do
 		task.wait(AUTO_TP_DELAY)
@@ -378,6 +458,16 @@ task.spawn(function()
 			if hum and hum.Health > 0 then
 				tpRootNow(savedCFrame)
 			end
+		end
+	end
+end)
+
+-- Vong lap Auto Respawn lien tuc
+task.spawn(function()
+	while true do
+		task.wait(RESPAWN_DELAY)
+		if autoRespawnTpEnabled and savedCFrame and not respawning then
+			triggerFastRespawnAndTp()
 		end
 	end
 end)
