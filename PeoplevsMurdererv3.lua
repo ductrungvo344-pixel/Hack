@@ -1,5 +1,5 @@
 -- Author: Trung (Vo Nguyen Duc Trung)
--- Delta Mobile: 1 Point TP + Merged Auto TP & Continuous Fast Respawn (50x50 stud) + Free Orbit/Zoom P Mode
+-- Delta Mobile Full: 1 Point TP + Merged Auto TP & Safe Auto Respawn (50x50 stud) + Free Orbit/Zoom P Mode
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -27,8 +27,8 @@ local guiParent = getGuiParent()
 local RADIUS_SIZE = 50
 local HALF_RADIUS = RADIUS_SIZE * 0.5
 local NUDGE_STEP = 5
-local AUTO_TP_DELAY = 0.05
-local RESPAWN_DELAY = 1.5
+local AUTO_TP_DELAY = 0.08
+local RESPAWN_DELAY = 2.0
 
 local MIN_DIST = 6
 local MAX_DIST = 140
@@ -39,6 +39,7 @@ local savedCFrame = nil
 local autoRespawnTpEnabled = false
 local pModeEnabled = false
 local respawning = false
+local respawnToken = 0
 
 -- Camera orbit/zoom cho P Mode
 local camYaw = 0
@@ -371,35 +372,60 @@ local function tpRootNow(cf)
 	end
 end
 
+local function pullCharacterToRadius(char, token)
+	if not savedCFrame or not char then return end
+	local root = char:WaitForChild("HumanoidRootPart", 6)
+	if not root or not savedCFrame then return end
+	local target = getRadiusTargetCFrame()
+	for _ = 1, 6 do
+		if not autoRespawnTpEnabled or token ~= respawnToken or not root.Parent then
+			break
+		end
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.CFrame = target
+		RunService.Heartbeat:Wait()
+	end
+end
+
 local function triggerFastRespawnAndTp()
-	if not savedCFrame or respawning then return end
+	if not savedCFrame or not autoRespawnTpEnabled or respawning then return end
 	respawning = true
+	respawnToken += 1
+	local myToken = respawnToken
 	statusLabel.Text = "Dang respawn -> 50x50..."
 
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum then
+	if hum and hum.Health > 0 then
 		hum.Health = 0
-		hum:ChangeState(Enum.HumanoidStateType.Dead)
+		pcall(function() hum:ChangeState(Enum.HumanoidStateType.Dead) end)
 	end
 	if char then
-		char:BreakJoints()
+		pcall(function() char:BreakJoints() end)
 	end
 
 	task.spawn(function()
-		local newChar = player.CharacterAdded:Wait()
-		local root = newChar:WaitForChild("HumanoidRootPart", 5)
-		if root and savedCFrame then
-			local target = getRadiusTargetCFrame()
-			for _ = 1, 8 do
-				root.AssemblyLinearVelocity = Vector3.zero
-				root.CFrame = target
-				RunService.Heartbeat:Wait()
+		local newChar = nil
+		local waited = 0
+		while waited < 6 and autoRespawnTpEnabled and myToken == respawnToken do
+			local current = player.Character
+			if current and current ~= char and current:FindFirstChild("HumanoidRootPart") then
+				newChar = current
+				break
 			end
+			waited += RunService.Heartbeat:Wait()
 		end
-		respawning = false
-		if autoRespawnTpEnabled then
-			statusLabel.Text = "Auto TP + Respawn dang chay"
+
+		if newChar and autoRespawnTpEnabled and myToken == respawnToken then
+			pullCharacterToRadius(newChar, myToken)
+		end
+
+		if myToken == respawnToken then
+			respawning = false
+			if autoRespawnTpEnabled then
+				statusLabel.Text = "Auto TP + Respawn dang chay"
+			end
 		end
 	end)
 end
@@ -419,6 +445,8 @@ comboBtn.MouseButton1Click:Connect(function()
 		return
 	end
 	autoRespawnTpEnabled = not autoRespawnTpEnabled
+	respawnToken += 1
+	respawning = false
 	if autoRespawnTpEnabled then
 		comboBtn.Text = "Auto TP + Respawn: ON"
 		comboBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
@@ -437,15 +465,10 @@ end)
 
 player.CharacterAdded:Connect(function(char)
 	if not autoRespawnTpEnabled or not savedCFrame then return end
-	local root = char:WaitForChild("HumanoidRootPart", 5)
-	if root then
-		local target = getRadiusTargetCFrame()
-		for _ = 1, 8 do
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = target
-			RunService.Heartbeat:Wait()
-		end
-	end
+	local myToken = respawnToken
+	task.spawn(function()
+		pullCharacterToRadius(char, myToken)
+	end)
 end)
 
 -- Vong lap Auto TP
@@ -462,7 +485,7 @@ task.spawn(function()
 	end
 end)
 
--- Vong lap Auto Respawn lien tuc
+-- Vong lap Auto Respawn lien tuc (chong ket token)
 task.spawn(function()
 	while true do
 		task.wait(RESPAWN_DELAY)
