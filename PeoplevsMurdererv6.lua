@@ -1,4 +1,3 @@
-local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -6,13 +5,34 @@ local Workspace = game:GetService("Workspace")
 
 local lp = Players.LocalPlayer
 local cam = Workspace.CurrentCamera
-local rootGui = CoreGui
 
-pcall(function()
-	if gethui then
-		rootGui = gethui()
+local function getGuiParent()
+	local ok, customUi = pcall(function()
+		return gethui and gethui()
+	end)
+	if ok and typeof(customUi) == "Instance" then
+		return customUi
 	end
-end)
+
+	local okCore, coreUi = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if okCore and coreUi then
+		local testOk = pcall(function()
+			local f = Instance.new("Folder")
+			f.Name = "__UiTest"
+			f.Parent = coreUi
+			f:Destroy()
+		end)
+		if testOk then
+			return coreUi
+		end
+	end
+
+	return lp:WaitForChild("PlayerGui")
+end
+
+local rootGui = getGuiParent()
 
 if rootGui:FindFirstChild("SecretCoreGui") then
 	rootGui.SecretCoreGui:Destroy()
@@ -21,6 +41,9 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "SecretCoreGui"
 gui.ResetOnSpawn = false
+gui.DisplayOrder = 999999
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = rootGui
 
 local center: Vector3? = nil
@@ -38,7 +61,7 @@ local minDistance, maxDistance = 6, 120
 local rotatingCam = false
 local lastPointerPos: Vector2? = nil
 
--- Khung viền 15x15 stud duy nhất (khớp trực tiếp với Auto TP)
+-- Khung viền 15x15 stud duy nhất (khớp trực tiếp với Auto TP & P Mode)
 local anchor = Instance.new("Part")
 anchor.Name = "SecretZone15Anchor"
 anchor.Size = Vector3.new(15, 15, 15)
@@ -57,7 +80,7 @@ box.LineThickness = 0.08
 box.SurfaceColor3 = Color3.fromRGB(0, 229, 255)
 box.SurfaceTransparency = 0.85
 box.Visible = false
-box.Parent = gui
+box.Parent = anchor
 
 local function getHRP()
 	local char = lp.Character
@@ -85,7 +108,7 @@ local function randomPosIn15x15(): Vector3
 	return Vector3.new(center.X + rx, center.Y + 2, center.Z + rz)
 end
 
--- Khung GUI chính trong CoreGui
+-- Khung GUI chính
 local main = Instance.new("Frame")
 main.Size = UDim2.fromOffset(210, 206)
 main.Position = UDim2.new(0.5, -105, 0.5, -103)
@@ -178,12 +201,23 @@ local btnP = makeBtn("P Mode: Tắt", 128, Color3.fromRGB(142, 68, 173))
 
 -- Bảng chỉnh tâm 15x15 + xoay/zoom camera khi bật P Mode
 local pPanel = Instance.new("Frame")
-pPanel.Size = UDim2.fromOffset(210, 206)
-pPanel.Position = UDim2.new(0.5, 115, 0.5, -103)
+pPanel.Size = UDim2.fromOffset(210, 232)
+pPanel.Position = UDim2.new(0.5, 115, 0.5, -116)
 pPanel.BackgroundColor3 = Color3.fromRGB(26, 26, 30)
 pPanel.Visible = false
 pPanel.Parent = gui
 Instance.new("UICorner", pPanel).CornerRadius = UDim.new(0, 7)
+
+local pLabel = Instance.new("TextLabel")
+pLabel.Size = UDim2.new(1, -16, 0, 18)
+pLabel.Position = UDim2.fromOffset(8, 4)
+pLabel.BackgroundTransparency = 1
+pLabel.TextColor3 = Color3.fromRGB(0, 229, 255)
+pLabel.Font = Enum.Font.GothamBold
+pLabel.TextSize = 9
+pLabel.TextXAlignment = Enum.TextXAlignment.Left
+pLabel.Text = "P Mode • Tâm 15x15"
+pLabel.Parent = pPanel
 
 local function shift(v: Vector3)
 	local hrp = getHRP()
@@ -192,12 +226,12 @@ local function shift(v: Vector3)
 end
 
 local dirs = {
-	{"Lên",    8,  8, Vector3.new(0, 1, 0)},
-	{"Xuống", 75,  8, Vector3.new(0, -1, 0)},
-	{"Trái",  142, 8, Vector3.new(-1, 0, 0)},
-	{"Phải",   8, 48, Vector3.new(1, 0, 0)},
-	{"Trước", 75, 48, Vector3.new(0, 0, -1)},
-	{"Sau",   142,48, Vector3.new(0, 0, 1)},
+	{"Lên",    8,  24, Vector3.new(0, 1, 0)},
+	{"Xuống", 75,  24, Vector3.new(0, -1, 0)},
+	{"Trái",  142, 24, Vector3.new(-1, 0, 0)},
+	{"Phải",   8,  64, Vector3.new(1, 0, 0)},
+	{"Trước", 75,  64, Vector3.new(0, 0, -1)},
+	{"Sau",   142, 64, Vector3.new(0, 0, 1)},
 }
 
 for _, d in ipairs(dirs) do
@@ -231,29 +265,29 @@ local function makeCamCtrl(text, x, y, w, fn)
 	return b
 end
 
-makeCamCtrl("⟲", 8, 90, 44, function()
+makeCamCtrl("⟲", 8, 106, 44, function()
 	camYaw = camYaw - math.rad(15)
 end)
-makeCamCtrl("⟳", 58, 90, 44, function()
+makeCamCtrl("⟳", 58, 106, 44, function()
 	camYaw = camYaw + math.rad(15)
 end)
-makeCamCtrl("Zoom +", 108, 90, 45, function()
+makeCamCtrl("Zoom +", 108, 106, 45, function()
 	camDistance = math.clamp(camDistance - 6, minDistance, maxDistance)
 end)
-makeCamCtrl("Zoom -", 159, 90, 43, function()
+makeCamCtrl("Zoom -", 159, 106, 43, function()
 	camDistance = math.clamp(camDistance + 6, minDistance, maxDistance)
 end)
 
-makeCamCtrl("Cam Lên", 8, 126, 94, function()
+makeCamCtrl("Cam Lên", 8, 142, 94, function()
 	camPitch = math.clamp(camPitch + math.rad(10), -1.35, 1.35)
 end)
-makeCamCtrl("Cam Xuống", 108, 126, 94, function()
+makeCamCtrl("Cam Xuống", 108, 142, 94, function()
 	camPitch = math.clamp(camPitch - math.rad(10), -1.35, 1.35)
 end)
 
 local btnStep = Instance.new("TextButton")
-btnStep.Size = UDim2.new(1, -16, 0, 30)
-btnStep.Position = UDim2.fromOffset(8, 164)
+btnStep.Size = UDim2.fromOffset(124, 28)
+btnStep.Position = UDim2.fromOffset(8, 178)
 btnStep.BackgroundColor3 = Color3.fromRGB(0, 150, 190)
 btnStep.TextColor3 = Color3.fromRGB(255, 255, 255)
 btnStep.Font = Enum.Font.GothamBold
@@ -266,6 +300,15 @@ btnStep.MouseButton1Click:Connect(function()
 	step = steps[stepIdx]
 	btnStep.Text = "Step: " .. step .. " stud"
 end)
+
+local btnResetCenter = makeCamCtrl("Reset Tâm", 138, 178, 64, function()
+	local hrp = getHRP()
+	if hrp then
+		center = hrp.Position
+		refreshZone()
+	end
+end)
+btnResetCenter.BackgroundColor3 = Color3.fromRGB(75, 85, 105)
 
 -- Xoay & zoom camera bằng chuột/cảm ứng khi bật P Mode
 UserInputService.InputBegan:Connect(function(input, processed)
