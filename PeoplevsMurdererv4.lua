@@ -1,27 +1,28 @@
 -- Author: Trung (Vo Nguyen Duc Trung)
--- Delta Mobile Full: 1 Point TP + Merged Auto TP & Safe Auto Respawn (50x50 stud) + Free Orbit/Zoom P Mode
+-- Delta Mobile Full: 1 Point TP + Merged Auto TP & Respawn (center) + Free Orbit/Zoom P Mode
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local CoreGui = (cloneref and cloneref(game:GetService("CoreGui"))) or game:GetService("CoreGui")
+local CoreGui = game:GetService("CoreGui")
 
 local player = Players.LocalPlayer
 
-local function getGuiParent()
-	local ok, ui = pcall(function()
-		return gethui and gethui()
-	end)
-	if ok and ui then
-		return ui
+local guiParent = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 10)
+pcall(function()
+	local g = gethui and gethui()
+	if g then
+		guiParent = g
+		return
 	end
 	if CoreGui then
-		return CoreGui
+		local test = Instance.new("Frame")
+		test.Name = "GuiProbe"
+		test.Parent = CoreGui
+		test:Destroy()
+		guiParent = CoreGui
 	end
-	return player:WaitForChild("PlayerGui")
-end
-
-local guiParent = getGuiParent()
+end)
 
 -- Cau hinh
 local RADIUS_SIZE = 50
@@ -54,7 +55,7 @@ local radiusBox = nil
 local centerMarker = nil
 
 -- Xoa GUI cu
-local oldGui = guiParent:FindFirstChild("TrungDeltaMobileGui")
+local oldGui = guiParent and guiParent:FindFirstChild("TrungDeltaMobileGui")
 if oldGui then
 	oldGui:Destroy()
 end
@@ -75,8 +76,9 @@ mainFrame.Size = UDim2.new(0, 224, 0, 198)
 mainFrame.Position = UDim2.new(0, 12, 0.5, -99)
 mainFrame.BackgroundColor3 = Color3.fromRGB(20, 26, 38)
 mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.Draggable = true
+mainFrame.Active = false
+mainFrame.Draggable = false
+mainFrame.ZIndex = 1
 mainFrame.Parent = screenGui
 
 Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
@@ -93,6 +95,7 @@ title.TextColor3 = Color3.fromRGB(235, 245, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 2
 title.Parent = mainFrame
 
 local statusLabel = Instance.new("TextLabel")
@@ -104,6 +107,7 @@ statusLabel.TextColor3 = Color3.fromRGB(148, 163, 184)
 statusLabel.Font = Enum.Font.Gotham
 statusLabel.TextSize = 11
 statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.ZIndex = 2
 statusLabel.Parent = mainFrame
 
 local function makeButton(text, yPos, color)
@@ -116,6 +120,9 @@ local function makeButton(text, yPos, color)
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 12
+	btn.Active = true
+	btn.AutoButtonColor = true
+	btn.ZIndex = 5
 	btn.Parent = mainFrame
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
 	return btn
@@ -133,6 +140,7 @@ coordLabel.Text = "X: - | Y: - | Z: -"
 coordLabel.TextColor3 = Color3.fromRGB(148, 163, 184)
 coordLabel.Font = Enum.Font.Code
 coordLabel.TextSize = 11
+coordLabel.ZIndex = 2
 coordLabel.Parent = mainFrame
 
 -- Bang P Mode
@@ -142,8 +150,9 @@ pPanel.Position = UDim2.new(0, 244, 0.5, -88)
 pPanel.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
 pPanel.BorderSizePixel = 0
 pPanel.Visible = false
-pPanel.Active = true
-pPanel.Draggable = true
+pPanel.Active = false
+pPanel.Draggable = false
+pPanel.ZIndex = 1
 pPanel.Parent = screenGui
 
 Instance.new("UICorner", pPanel).CornerRadius = UDim.new(0, 10)
@@ -161,10 +170,13 @@ local function makeNudge(text, x, y, delta)
 	b.TextColor3 = Color3.fromRGB(224, 242, 254)
 	b.Font = Enum.Font.GothamBold
 	b.TextSize = 12
+	b.Active = true
+	b.AutoButtonColor = true
+	b.ZIndex = 5
 	b.Parent = pPanel
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 
-	b.MouseButton1Click:Connect(function()
+	b.Activated:Connect(function()
 		if not savedCFrame then return end
 		savedCFrame = CFrame.new(savedCFrame.Position + delta) * savedCFrame.Rotation
 		updateVisuals()
@@ -182,14 +194,14 @@ makeNudge("Xuong", 140, 88, Vector3.new(0, -NUDGE_STEP, 0))
 
 local zoomInBtn = makeNudge("Zoom +", 8, 132, Vector3.zero)
 zoomInBtn.Size = UDim2.new(0, 94, 0, 34)
-zoomInBtn.MouseButton1Click:Connect(function()
+zoomInBtn.Activated:Connect(function()
 	camDist = math.clamp(camDist - 8, MIN_DIST, MAX_DIST)
 	applyOrbitCamera()
 end)
 
 local zoomOutBtn = makeNudge("Zoom -", 108, 132, Vector3.zero)
 zoomOutBtn.Size = UDim2.new(0, 94, 0, 34)
-zoomOutBtn.MouseButton1Click:Connect(function()
+zoomOutBtn.Activated:Connect(function()
 	camDist = math.clamp(camDist + 8, MIN_DIST, MAX_DIST)
 	applyOrbitCamera()
 end)
@@ -202,6 +214,7 @@ pCenterLbl.Text = "50x50"
 pCenterLbl.TextColor3 = Color3.fromRGB(134, 239, 172)
 pCenterLbl.Font = Enum.Font.GothamBold
 pCenterLbl.TextSize = 12
+pCenterLbl.ZIndex = 2
 pCenterLbl.Parent = pPanel
 
 -- Khung 50x50 stud
@@ -430,7 +443,32 @@ local function triggerFastRespawnAndTp()
 	end)
 end
 
-setPointBtn.MouseButton1Click:Connect(function()
+-- Vong lap gop Auto TP & Auto Respawn
+task.spawn(function()
+	local lastRespawnTick = os.clock()
+	while true do
+		task.wait(AUTO_TP_DELAY)
+		if autoRespawnTpEnabled and savedCFrame then
+			if not respawning then
+				local char = player.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if hum and hum.Health > 0 then
+					tpRootNow(savedCFrame)
+				end
+				if (os.clock() - lastRespawnTick) >= RESPAWN_DELAY then
+					lastRespawnTick = os.clock()
+					triggerFastRespawnAndTp()
+				end
+			else
+				lastRespawnTick = os.clock()
+			end
+		else
+			lastRespawnTick = os.clock()
+		end
+	end
+end)
+
+setPointBtn.Activated:Connect(function()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	savedCFrame = root.CFrame
@@ -439,7 +477,7 @@ setPointBtn.MouseButton1Click:Connect(function()
 	statusLabel.Text = "Da luu 1 diem TP (50x50)"
 end)
 
-comboBtn.MouseButton1Click:Connect(function()
+comboBtn.Activated:Connect(function()
 	if not savedCFrame then
 		statusLabel.Text = "Can tao diem TP truoc!"
 		return
@@ -459,7 +497,7 @@ comboBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
-pModeBtn.MouseButton1Click:Connect(function()
+pModeBtn.Activated:Connect(function()
 	setPMode(not pModeEnabled)
 end)
 
@@ -469,28 +507,4 @@ player.CharacterAdded:Connect(function(char)
 	task.spawn(function()
 		pullCharacterToRadius(char, myToken)
 	end)
-end)
-
--- Vong lap Auto TP
-task.spawn(function()
-	while true do
-		task.wait(AUTO_TP_DELAY)
-		if autoRespawnTpEnabled and savedCFrame and not respawning then
-			local char = player.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if hum and hum.Health > 0 then
-				tpRootNow(savedCFrame)
-			end
-		end
-	end
-end)
-
--- Vong lap Auto Respawn lien tuc (chong ket token)
-task.spawn(function()
-	while true do
-		task.wait(RESPAWN_DELAY)
-		if autoRespawnTpEnabled and savedCFrame and not respawning then
-			triggerFastRespawnAndTp()
-		end
-	end
 end)
