@@ -10,11 +10,6 @@ local player = Players.LocalPlayer
 
 local guiParent = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 10)
 pcall(function()
-	local g = gethui and gethui()
-	if g then
-		guiParent = g
-		return
-	end
 	if CoreGui then
 		local test = Instance.new("Frame")
 		test.Name = "GuiProbe"
